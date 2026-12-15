@@ -13,7 +13,7 @@
 # Final summary: success / failure counts and the distribution of reasons; distribution of driver segment read offsets (those outside the range the replay layer can fill are listed separately);
 # a [RED] line per shader that built but lost something (shader_regressions.report_losses), which does not change the exit status
 import atexit, errno, inspect, multiprocessing, os, re, sys, json, mmap, struct, hashlib, shutil, subprocess, tempfile, time, collections, threading, concurrent.futures as cf
-import dmsh_geometry, dmsh_tess, dmsh_atomic, dmsh_wide, dmsh_meshstage, dmsh_rewrite, dmsh_reflect, dmsh_entry, dmsh_rt, dmsh_rt_build, dmsh_rt_compile, dmsh_metalwa, dmsh_abi as abi   # abi: the driver segment layout and the binding kinds the host shares (dm/gfx/nvn/dmsh_abi.h)
+import dmsh_alpha, dmsh_logic, dmsh_geometry, dmsh_tess, dmsh_atomic, dmsh_wide, dmsh_meshstage, dmsh_rewrite, dmsh_reflect, dmsh_entry, dmsh_rt, dmsh_rt_build, dmsh_rt_compile, dmsh_metalwa, dmsh_abi as abi   # abi: the driver segment layout and the binding kinds the host shares (dm/gfx/nvn/dmsh_abi.h)
 DM_ROOT = os.environ.get('DM_ROOT') or os.path.expanduser('~/dm-work')   # Workspace root (game files, build outputs and run artifacts are all under it)
 HOME = os.path.expanduser('~')
 dm_dir, out = sys.argv[1:3]; want = set(sys.argv[3:]); cache_root = out
@@ -167,7 +167,7 @@ def output(label, name):
     data = STORE.get(f'{STAGE}/{label}/{name}')   # put before its file is removed (commit), so a file gone meanwhile is found here
     if data is not None or not want: return data
     m = OUT_KEY.match(name); old = OLD_IMAGE.get(label)
-    if old is None or not m or owned_output(m.group(1)): return None   # a product this build makes has no older outputs: the start removed them
+    if old is None or not m or owned_output(label, m.group(1)): return None   # a product this build makes has no older outputs: the start removed them
     try: return (old / name).read_bytes()
     except OSError: return None
 
@@ -217,7 +217,7 @@ def publish_library(label, on_progress=None):
         old_img = romfs.Image(old)
         for name, k in old_img.children(0):
             m = OUT_KEY.match(name)
-            if (m and owned_output(m.group(1))) or (name == dmsh_chain.STAMP and STAMP_BEFORE != INPUTS): continue
+            if (m and owned_output(label, m.group(1))) or (name == dmsh_chain.STAMP and STAMP_BEFORE[label] != INPUTS): continue
             files[name] = str(old / name)
             share[name] = ('old', *old_img.entry(k)[:2])
     staged = STORE.blob_ids(prefix)
@@ -279,7 +279,7 @@ def cache_outputs(key, digest, cached=False):
         directory = stage_dir(label)
         if not directory: continue
         # fin(), paired vertex padding and the profile tables also need these on an iOS-only cache hit.
-        required = [key + '_b.json'] + ([key + '_b.metal'] if label == 'mac' or key == dmsh_rt_compile.KEY else [])
+        required = [key + '_b.json'] + ([key + '_b.metal'] if label == 'mac' or dmsh_rt_compile.is_rt_key(key) else [])
         if label in TARGETS: required.append(key + '_b.metallib')
         have = STORE.names(f'{root}/{label}/') if cached else set()
         names = required + [key + s + ext for s in ('_bg0', '_bg1', '_bg2', '_bg3', '_bg4', '_bgv', '_bl0', '_bl1', '_bl3') for ext in ('.metallib', '.json', '.metal')
@@ -327,8 +327,8 @@ def publish_cache(key, digest, rule_fp, code_fp):
             for name in names:
                 src = os.path.join(stage_dir(label), name)
                 if name.endswith('.json'):
-                    value = json.load(open(src))
-                    for field in ('fetch', 'vin', 'pull', 'alpha', 'logic', 'chain_metal_cut'):
+                    with open(src) as f: value = json.load(f)
+                    for field in ('fetch', 'vin', 'pull', 'alpha', 'logic', 'entry_u_side', 'chain_metal_cut'):
                         value.pop(field, None)   # fin regenerates the side libraries and records how the base was built for each target
                     STORE.put(f'{root}/{label}/{name}', json.dumps(value, ensure_ascii=False, indent=1).encode())
                 else: STORE.put_file(f'{root}/{label}/{name}', src)
@@ -623,7 +623,7 @@ def job_for(key, name, rec, w):
         tf = tf_layout(key, rec[ci:]) if stage in ('vs', 'gs') else None
         if tf: extra['tf'] = tf
     if stage == 'ps' and early_fragment_tests(rec[ci:], code): extra['early_fragment_tests'] = True
-    if stage == 'ds' and (tm := dmsh_tess.control_mode(rec[ci:])): extra['tess_mode'] = tm   # the domain's own tessellation mode (dmsh_tess.py): the translator answers a fixed default
+    if stage in ('hs', 'ds') and (tm := dmsh_tess.control_mode(rec[ci:], stage)) is not None: extra['tess_mode'] = tm   # hull / domain tessellation mode (dmsh_tess.py): the translator answers a fixed default
     cp = os.path.join(w, key + '.bin'); open(cp, 'wb').write(code)
     j = {'key': key, 'stage': stage, 'code': cp, 'tex': {}, 'img': {}, 'attr': {}, 'fout': {}, 'c1': c1.hex(), **extra,
          'debug': os.environ.get('XLATE_DEBUG', '1') != '0', 'reduced': os.environ.get('XLATE_REDUCED', '1') == '1'}   # translation options (see dmsh_xlate/Program.cs); relaxed precision is on by default (GPU float last-bit error does not enter game state, whole frame −26% on the second Mac)   # c1: used by the translator to read indirect jump tables
@@ -687,11 +687,9 @@ RULES = []   # MSL rewrite rules attached by shader name (function, applicabilit
 # CODE_FP hashes the code form of this file and its helper modules (dmsh_chain.code_form): editing a comment, a docstring or the layout does not change any shader's key.
 # The library ABI enters as its values (dmsh_abi.VALUES), so a comment in dmsh_abi.h does not change a key either.
 # It covers what runs only when a shader misses the cache, since a hit restores the output and skips it: the MSL rewrites (dmsh_rewrite.py), the reflection (dmsh_reflect.py) and the entry points (dmsh_entry.py) too.
-# dmsh_side.py is in it: dmsh_entry's fs_uint writes main0's shared body (shared_body).
-# dmsh_fetch.py is not, but for screen_varyings (raster_facts), nor are the other side libraries' modules: they are made again from the restored MSL on every build (ps_libraries;
-# test_dmsh_code_fp.py checks this list).
-CODE_FP = hashlib.sha256(source_without_rule_bodies() + b''.join(b'\0' + dmsh_chain.code_form(open(m.__file__, 'r').read()) for m in (dmsh_chain, dmsh_geometry, dmsh_tess, dmsh_atomic, dmsh_wide, dmsh_meshstage, dmsh_rewrite, dmsh_reflect, dmsh_entry, dmsh_ampere, dmsh_side, dmsh_rt, dmsh_rt_build, dmsh_rt_compile, dmsh_metalwa, abi) + ((ios_metal,) if IOSOUT else ()))
-                         + b'\0' + inspect.getsource(dmsh_fetch.screen_varyings).encode()
+# fs_uint embeds dmsh_side's shared body and the alpha and logic helpers in the cached MSL. The cached reflection includes
+# screen_varyings and depends on its helpers in dmsh_fetch too. A hit can come from an older chain (test_dmsh_code_fp.py).
+CODE_FP = hashlib.sha256(source_without_rule_bodies() + b''.join(b'\0' + dmsh_chain.code_form(open(m.__file__, 'r').read()) for m in (dmsh_chain, dmsh_alpha, dmsh_logic, dmsh_fetch, dmsh_geometry, dmsh_tess, dmsh_atomic, dmsh_wide, dmsh_meshstage, dmsh_rewrite, dmsh_reflect, dmsh_entry, dmsh_ampere, dmsh_side, dmsh_rt, dmsh_rt_build, dmsh_rt_compile, dmsh_metalwa, abi) + ((ios_metal,) if IOSOUT else ()))
                          + b'\0abi\0' + repr(sorted(abi.VALUES.items())).encode()).hexdigest()
 TOOL_FP = tool_fingerprint().encode()
 
@@ -861,7 +859,9 @@ def geometry_finish(key, w, j, c1):
         dmsh_geometry.flatten_sets(spv)
         r = dmsh_pch.spawn_run([SPIRV_CROSS, *XC, spv], capture_output=True, text=True)
         if r.returncode: return 'geometry MSL failed', r.stderr.strip()[:160], None
-        try: selected = dmsh_rewrite.sparse_storage_inline(dmsh_metalwa.apply(dmsh_rewrite.uniform_tests(dmsh_rewrite.select_guards(dmsh_rewrite.bit0_mask(dmsh_rewrite.precise(dmsh_atomic.check_msl(r.stdout))))))[0], 'gs')   # precise, bit0_mask, select_guards, uniform_tests, Metal compiler workarounds (dmsh_metalwa), and sparse storage inline control, as finish makes them
+        try:
+            selected = dmsh_rewrite.storage_subword_msl(dmsh_atomic.check_msl(r.stdout))
+            selected = dmsh_rewrite.sparse_storage_inline(dmsh_metalwa.apply(dmsh_rewrite.uniform_tests(dmsh_rewrite.select_guards(dmsh_rewrite.const_subgroup_shuffle(dmsh_rewrite.bit0_mask(dmsh_rewrite.precise(selected))))))[0], 'gs')
         except ValueError as e: return 'geometry MSL failed', str(e)[:160], None
         plain = dmsh_geometry.topology_pointer(dmsh_reflect.pool_arrays(selected))
         src = dmsh_geometry.capture_input(plain)
@@ -893,7 +893,7 @@ def geometry_finish(key, w, j, c1):
             spv = os.path.join(w, k + '.reader.spv'); dmsh_geometry.flatten_sets(spv)
             r = dmsh_pch.spawn_run([SPIRV_CROSS, *XC, spv], capture_output=True, text=True)
             if r.returncode: return 'geometry reader failed', r.stderr.strip()[:160], None
-            try: selected = dmsh_rewrite.uniform_tests(dmsh_rewrite.select_guards(dmsh_rewrite.bit0_mask(dmsh_rewrite.precise(dmsh_atomic.check_msl(r.stdout)))))
+            try: selected = dmsh_rewrite.uniform_tests(dmsh_rewrite.select_guards(dmsh_rewrite.const_subgroup_shuffle(dmsh_rewrite.bit0_mask(dmsh_rewrite.precise(dmsh_atomic.check_msl(r.stdout))))))
             except ValueError as e: return 'geometry reader failed', str(e)[:160], None
             reader = dmsh_entry.vs_layer(dmsh_entry.vs_init(dmsh_geometry.reader(dmsh_reflect.pool_arrays(selected))))
             analysis, full = dmsh_entry.vs_depth(reader)
@@ -949,6 +949,8 @@ def finish(key, w, j, c1):
         except ValueError as e: return 'per-vertex input rewrite failed', str(e)[:160], None
     src = dmsh_rewrite.precise(src)   # min / max / clamp with Maxwell's NaN results (see precise)
     src = dmsh_rewrite.bit0_mask(src)   # a tested bit 0's 0 / -1 mask without the compare, which Apple's GPU compiler can fail to encode a jump on (see bit0_mask)
+    src = dmsh_rewrite.const_subgroup_shuffle(src)   # constant-literal subgroup shuffles folded to the literal (see const_subgroup_shuffle)
+    src = dmsh_rewrite.storage_subword_msl(src)   # preserve byte and half-word alignment in bounded storage stores
     try: src = dmsh_rewrite.select_guards(src)   # bounded uniform reads as a load and a select, as the translator means them, not a branch for each (see dmsh_rewrite.select_guards)
     except ValueError as e: return 'uniform bounds rewrite failed', str(e)[:160], None
     src = dmsh_rewrite.mul_extended(src)   # scalar extended products without the optnone wrapper (see mul_extended)
@@ -984,7 +986,7 @@ def finish(key, w, j, c1):
     tess = None
     if j['stage'] in ('hs', 'ds') and not mesh:   # hull as a plain kernel, domain as a plain vertex function on the host's grid (dmsh_tess.py); unsupported shapes keep the old source
         try:
-            src, tess = dmsh_tess.hull(src, os.path.join(w, key + '.spv')) if j['stage'] == 'hs' else dmsh_tess.domain(src, os.path.join(w, key + '.spv'), j.get('tess_mode'))
+            src, tess = dmsh_tess.hull(src, os.path.join(w, key + '.spv'), j.get('tess_mode')) if j['stage'] == 'hs' else dmsh_tess.domain(src, os.path.join(w, key + '.spv'), j.get('tess_mode'))
             open(msl, 'w').write(src)
         except ValueError as e: tess = {'unsupported': str(e)[:160]}
     if j['stage'] not in ('vs', 'ds'):   # Metal GPU compiler workarounds (KK3 ballots behind DMSH_MWA_FC, KK9 loop breaks), before mesh wrapping, compute_loops and shared_body
@@ -1008,8 +1010,6 @@ def finish(key, w, j, c1):
         src = dmsh_rewrite.raw_cache_by_value(dmsh_rewrite.raw_noinline(src, mesh['kind'] if mesh else j['stage'])); open(msl, 'w').write(src)   # native stages were translated as cs; mesh searches stay inline (see raw_noinline, raw_cache_by_value)
     if 'dmsh_sparse_storage_' in src:
         src = dmsh_rewrite.sparse_storage_inline(src, mesh['kind'] if mesh else j['stage']); open(msl, 'w').write(src)   # let LLVM outline sparse helpers in huge shaders; mesh stays inline (see sparse_storage_inline)
-    if mesh and mesh['kind'] == 'ms':
-        src = dmsh_rewrite.mesh_subgroup_noinline(src); open(msl, 'w').write(src)
     pad = []
     if j['stage'] == 'vs':   # outputs start as (0,0,0,1) (see vs_init); no point size beside a layer output (see vs_layer); the base instance from Metal (see vs_base_instance)
         src = dmsh_entry.vs_base_instance(dmsh_entry.vs_layer(dmsh_entry.vs_init(src))); open(msl, 'w').write(src)
@@ -1092,7 +1092,8 @@ def finish(key, w, j, c1):
 
 keys = build_keys(want, loc, PAIRS)
 if want: want = set(keys)   # dependency outputs are cleaned too, so a failed pixel build cannot leave old MSL for padding
-keys = [key for key in keys if key not in RT_KEYS]   # one universal RT library includes every discovered module, even on a partial build
+BUILD_RT = bool(RT_KEYS) and (not want or not RT_KEYS.isdisjoint(want))
+keys = [key for key in keys if key not in RT_KEYS]   # when requested, one RT library includes every discovered module
 NJ = int(os.environ.get('J', '8'))
 PROCS = 0 if SOURCE_ONLY else int(os.environ.get('DMSH_PROCS', NJ))   # processes that finish shaders (fin_worker); 0: NJ threads of this one
 BATCH = 4 * NJ   # shaders translated and finished together: the next batch is translated while this one is finished, and a shader's working files go when it is (fin).
@@ -1102,9 +1103,12 @@ BATCH = 4 * NJ   # shaders translated and finished together: the next batch is t
 # The stamp goes too, and a full build writes it at the end; a partial build keeps it only while it names the profile's current inputs.
 # A full build also removes the image (as the NSP script does before it): a stopped build leaves no library, rather than one with old shaders for those it had not reached. A partial build
 # builds on the image (OLD_IMAGE), less the outputs of the keys it builds, which publish_library leaves out
-OUT_KEY = re.compile(r'([0-9a-f]{16}|rt_library)_b')
-def owned_output(key): return key == dmsh_rt_compile.KEY or key in want   # the universal catalog is replaced whole, including when the last RT module left the map
-STAMP_BEFORE = shader_lib.read_stamp(out).get('inputs')
+OUT_KEY = re.compile(r'([0-9a-f]{16}|rt_library(?:_[0-9a-f]{10})?)_b')
+STAMP_BEFORE = {label: shader_lib.read_stamp(label_dir(label)).get('inputs') for label in ('mac', 'ios') if label_dir(label)}
+def owned_output(label, key):
+    if not dmsh_rt_compile.is_rt_key(key): return key in want
+    # Keep an unrequested RT catalog only when a full build stamped this target for these inputs.
+    return BUILD_RT or not RT_KEYS or STAMP_BEFORE[label] != INPUTS
 OLD_IMAGE = {}
 for _label, _d in (('mac', out), ('ios', IOSOUT)):
     if not _d: continue
@@ -1115,8 +1119,8 @@ for _label, _d in (('mac', out), ('ios', IOSOUT)):
     if os.path.isdir(_d):
         for _n in os.listdir(_d):   # a partial build over a folder (an older chain's, or one a stopped build left)
             _m = OUT_KEY.match(_n)
-            if _m and owned_output(_m.group(1)): os.unlink(os.path.join(_d, _n))
-        if STAMP_BEFORE != INPUTS and os.path.exists(os.path.join(_d, dmsh_chain.STAMP)): os.unlink(os.path.join(_d, dmsh_chain.STAMP))
+            if _m and owned_output(_label, _m.group(1)): os.unlink(os.path.join(_d, _n))
+        if STAMP_BEFORE[_label] != INPUTS and os.path.exists(os.path.join(_d, dmsh_chain.STAMP)): os.unlink(os.path.join(_d, dmsh_chain.STAMP))
 STORE.delete_prefix(STAGE + '/')   # what a stopped build of this folder staged
 
 def sweep_work(root):
@@ -1188,8 +1192,44 @@ def rec_of(key):
                  f'split the shaders again (the NSP script does when {dm_dir} is removed)')
     o, e = recs[key]
     return name, os.pread(fd, e - o, o)
-try: RT_PLAN = dmsh_rt_build.make_job(dmsh_rt_compile.package_record(key, rec_of(key)[1]) for key in sorted(RT_KEYS)) if RT_KEYS else None
-except ValueError as _e: sys.exit(f'[RED] RT library inputs: {_e}')
+def plan_rt():
+    """Plan one RT library per RTCore fingerprint; unsupported groups skip only themselves in a full build."""
+    if not BUILD_RT: return [], []
+    try: records = [dmsh_rt_compile.package_record(key, rec_of(key)[1]) for key in sorted(RT_KEYS)]
+    except ValueError as e: sys.exit(f'[RED] RT library inputs: {e}')
+    try: groups, unparsed = dmsh_rt_build.group_records(records)
+    except ValueError as e:
+        if want: sys.exit(f'[RED] RT library inputs: {e}')
+        print(f'[RED] RT library skipped: {e}', flush=True)
+        return [], [(dmsh_rt_compile.KEY, str(e))]
+    want_int = {int(k, 16) for k in want & RT_KEYS}
+    plans, skips = [], []
+    if unparsed:
+        if want_int:
+            for mod_key, err in unparsed:
+                if mod_key in want_int: sys.exit(f'[RED] RT library inputs: {err}')
+        elif not groups:
+            print(f'[RED] RT library skipped: {unparsed[0][1]}', flush=True)
+            return [], [(dmsh_rt_compile.KEY, unparsed[0][1])]
+        else:
+            for mod_key, err in unparsed:
+                print(f'[RED] RT module {mod_key:016x} skipped: {err}', flush=True)
+                skips.append((f'{dmsh_rt_compile.KEY}:{mod_key:016x}', err))
+    multi = len(groups) > 1 or bool(unparsed)
+    seen_keys = set()
+    for fp, group in groups.items():
+        if want_int and not any(r['key'] in want_int for r in group): continue
+        key = dmsh_rt_compile.library_key(fp) if multi else dmsh_rt_compile.KEY
+        if key in seen_keys: sys.exit(f'[RED] RT library inputs: duplicate library key {key}')
+        seen_keys.add(key)
+        try: plans.append((key, dmsh_rt_build.make_job(group)))
+        except ValueError as e:
+            if want: sys.exit(f'[RED] RT library inputs: {e}')
+            label = f' {key}' if multi else ''
+            print(f'[RED] RT library{label} skipped: {e}', flush=True)
+            skips.append((key, str(e)))
+    return plans, skips
+RT_PLANS, RT_SKIPS = plan_rt()
 for key in keys: digests[key] = shader_key(key, *rec_of(key))
 def plain_digest(k):   # a paired pixel shader's key, also when it is not built this time
     if k in digests: return digests[k]
@@ -1325,10 +1365,10 @@ except cf.process.BrokenProcessPool:
     sys.exit(f'[RED] a shader build worker process stopped (killed, or out of memory) with {len(keys) - len(res)} of {len(keys)} shaders unfinished; run the build again, '
              f'with fewer workers (DMSH_PROCS) if memory ran out, or with DMSH_PROCS=0 (threads) if it stops again: what it finished is in the cache')
 if px: px.shutdown()
-def rt_finish(plan):
-    """One cache/staging product across all RT modules; no variation grouping."""
-    key = dmsh_rt_compile.KEY
-    digests[key] = dmsh_rt_compile.cache_digest(plan, TOOL_FP, CODE_FP, PROFILE_ROWS)
+def rt_finish(plan, key=None):
+    """One cache/staging product per RTCore build; no variation grouping."""
+    key = dmsh_rt_compile.KEY if key is None else key
+    digests[key] = dmsh_rt_compile.cache_digest(plan, TOOL_FP, CODE_FP, PROFILE_ROWS, key=key)
     rule_fps[key] = 'universal-rt-v1'
     hit, _ = cache_lookup(key, digests[key], rule_fps[key], CODE_FP)
     if hit and restore_cache(key, digests[key]):
@@ -1340,25 +1380,44 @@ def rt_finish(plan):
             refl = dmsh_rt_compile.build_library(plan, work=w, outputs={'mac': stage_dir('mac'), **({'ios': stage_dir('ios')} if IOSOUT else {})},
                 targets=TARGETS, xlate=XLATE, cross=SPIRV_CROSS, chain=CHAIN,
                 debug=os.environ.get('XLATE_DEBUG', '1') != '0', reduced=os.environ.get('XLATE_REDUCED', '1') == '1',
-                compile_metal=MTL.compile, with_compiler=MTL.with_compiler)
+                compile_metal=MTL.compile, with_compiler=MTL.with_compiler, key=key)
         except (OSError, ValueError, subprocess.CalledProcessError) as e:
+            digests.pop(key, None)
             return key, 'RT failed', str(e), None
         publish_cache(key, digests[key], rule_fps[key], CODE_FP)
     commit(key)
     return key, 'ok', '', refl
-if RT_PLAN:
-    progress('compiling RT library', 0, 1, force=True)
-    _rt_result = rt_finish(RT_PLAN); res.append(_rt_result)
-    if _rt_result[1] != 'ok':
-        # Ordinary completed shaders remain in CAS. Never stamp or publish a
-        # library whose universal RT product failed, nor stage partial targets.
-        atomic_json(os.path.join(out, '_b_build.json'), [{'key': r[0], 'st': r[1], 'err': r[2]} for r in res])
-        shutil.rmtree(w, ignore_errors=True)
-        if PROGRESS:
-            try: os.unlink(PROGRESS)
-            except FileNotFoundError: pass
-        sys.exit('[RED] ' + _rt_result[2])
-    progress('compiling RT library', 1, 1, force=True)
+def finish_rt_step():
+    for key, err in RT_SKIPS:
+        res.append((key, 'RT failed', err, None))
+    if not RT_PLANS:
+        return
+    built = []
+    progress('compiling RT library', 0, len(RT_PLANS), force=True)
+    for i, (key, plan) in enumerate(RT_PLANS, 1):
+        result = rt_finish(plan, key=key); res.append(result)
+        if result[1] != 'ok':
+            if want:
+                # Ordinary completed shaders remain in CAS. Never publish a partial
+                # build whose explicitly requested RT product failed.
+                atomic_json(os.path.join(out, '_b_build.json'), [{'key': r[0], 'st': r[1], 'err': r[2]} for r in res])
+                shutil.rmtree(w, ignore_errors=True)
+                if PROGRESS:
+                    try: os.unlink(PROGRESS)
+                    except FileNotFoundError: pass
+                sys.exit('[RED] ' + result[2])
+            label = f' {key}' if key != dmsh_rt_compile.KEY else ''
+            print(f'[RED] RT library{label} skipped: {result[2]}', flush=True)
+        else:
+            built.append((key, plan))
+        progress('compiling RT library', i, len(RT_PLANS), force=True)
+    if built and any(key != dmsh_rt_compile.KEY for key, _ in built):
+        index = dmsh_rt_compile.index_document(built, CHAIN)
+        for label in ('mac', 'ios'):
+            sd = stage_dir(label)
+            if sd: atomic_json(os.path.join(sd, dmsh_rt_compile.INDEX), index)
+        commit(names=[dmsh_rt_compile.INDEX])
+finish_rt_step()
 # Passthrough geometry as mesh shaders (dmsh_mesh.py): <vertex key>_<geometry key>_m3 for each pair dmsh_chain.mesh_pairs names (the split's geo_pairs.tsv, every vertex / geometry
 # pair of a shader variation; the pipeline record's G rows, the pairs the game drew with no mesh library; and the profile's geo_mesh.tsv) whose vertex library and lean kernel exist (a
 # geometry shader that is not a lean passthrough has no _bl3 and is skipped); the host draws a lean triangle-list geometry draw with it when its pair has one, and through the
@@ -1448,7 +1507,10 @@ if not want:
         _r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), _tool), out, str(GAME.table(_table))], capture_output=True, text=True)
         if _r.returncode: sys.exit(f'[RED] {_tool} failed ({_r.returncode}): {_r.stderr.strip()[-500:]}')
         print(f'{_table}: {(_r.stdout.strip().splitlines() or [""])[-1]}', flush=True)
-elif STAMP_BEFORE != INPUTS: print(f'no library stamp: the profile\'s inputs changed since the last full build ({STAMP_BEFORE} → {INPUTS}), and a partial build does not rebuild the rest', flush=True)
+else:
+    for _label, _stamp in STAMP_BEFORE.items():
+        if _stamp != INPUTS:
+            print(f'no {_label} library stamp: the profile\'s inputs changed since the last full build ({_stamp} → {INPUTS}), and a partial build does not rebuild the rest', flush=True)
 if PROGRESS:
     try: os.unlink(PROGRESS)
     except FileNotFoundError: pass

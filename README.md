@@ -14,25 +14,47 @@ The full [tested games table](dm/games/README.md#games) includes original Switch
 
 These Switch 2 games have passed Mac gameplay testing. Build them from a [`.nup` file or a dump folder](#switch-2-games):
 
+- [Animal Crossing: New Horizons – Nintendo Switch 2 Edition](dm/games/04006F8002326000/README.md) — opening and island arrival tested with the Mac development build
+- [Bravely Default Flying Fairy HD Remaster](dm/games/0400DC401FCE6000/README.md) — opening and Caldisla inn tested with the Mac development build
 - [Cyberpunk 2077](dm/games/0400DDB020648000/README.md)
+- [DELTARUNE](dm/games/0400303021AAC000/README.md) — Chapter 1 opening tested
+- [Devil May Cry 5](dm/games/0400CA902660C000/README.md) — opening tested
 - [Donkey Kong Bananza](dm/games/040074A01BF12000/README.md)
+- [eFootball Kick-Off!](dm/games/0400984020BE8000/README.md) — opening and training pitch tested with the Mac development build
 - [ELDEN RING Tarnished Edition](dm/games/0400F5802371E000/README.md)
 - [Fast Fusion](dm/games/040041E0212AE000/README.md)
+- [FINAL FANTASY VII REMAKE INTERGRADE](dm/games/040093D0233B0000/README.md) — opening and Mako Reactor 1 tested with the Mac development build
 - [Fire Emblem Fortune's Weave](dm/games/04007EF01F8AE000/README.md) — up to 120 fps
+- [Hogwarts Legacy](dm/games/04009570209F8000/README.md) — opening tested
+- [Hollow Knight: Silksong – Nintendo Switch 2 Edition](dm/games/040013C00E930000/README.md) — opening tested
 - [Hyrule Warriors: Age of Imprisonment](dm/games/04003F40232DE000/README.md)
 - [Kirby Air Riders](dm/games/040077201BE50000/README.md)
 - [Kirby and the Forgotten Land – Nintendo Switch 2 Edition + Star-Crossed World](dm/games/04004D300C5AE001/README.md)
+- [Kunitsu-Gami: Path of the Goddess](dm/games/04000470212CE000/README.md) — title and Mt. Kafuku Summit tested
+- [Mario Kart 8 Deluxe](dm/games/0400152000022000/README.md) — menus and Mario Kart Stadium tested with the Mac development build
 - [Mario Kart World](dm/games/0400C3F00006E000/README.md)
 - [Mario Tennis Fever](dm/games/0400D4201C6EA000/README.md)
+- [Metroid Prime 4: Beyond – Nintendo Switch 2 Edition](dm/games/040019A01E2F2001/README.md) — opening and Tanamaar tested with the Mac development build
 - [Nintendo Switch 2 Welcome Tour](dm/games/040057C02159A000/README.md) — Area A tested; exhibits need further testing
 - [Nintendo Switch Sports Resort](dm/games/04008E001F098000/README.md)
 - [Orbitals](dm/games/040032B023CA4000/README.md) — two players: a controller for player 2
+- [Persona 3 Reload](dm/games/040091C0232EE000/README.md) — opening and Iwatodai Station tested with the Mac development build
+- [Pikmin 4 – Nintendo Switch 2 Edition](dm/games/0400B7C00933A000/README.md) — opening tested with the Mac development build
+- [Pokémon Legends: Z-A – Nintendo Switch 2 Edition](dm/games/0400F43008C44001/README.md) — opening and Lumiose Station tested
 - [Pokémon Pokopia](dm/games/0400A3A01EE4C000/README.md)
+- [Pokémon Scarlet – Nintendo Switch 2 Edition](dm/games/0400A3D008C5C000/README.md) — opening and bedroom tested with the Mac development build
 - [PRAGMATA](dm/games/0400C76024710000/README.md)
 - [Red Dead Redemption: Nintendo Switch 2 Edition](dm/games/040000B0196AA000/README.md)
+- [Resident Evil 7 Biohazard Gold Edition](dm/games/0400101024F7A000/README.md) — opening tested
+- [Resident Evil Requiem](dm/games/0400A58024718000/README.md) — opening tested
 - [Splatoon Raiders](dm/games/0400380020056000/README.md)
 - [Star Fox](dm/games/0400E88025B1A000/README.md)
+- [Stellar Blade Complete Edition](dm/games/0400341027E14000/README.md) — opening tested with the Mac development build
 - [Super Mario Bros. Wonder – Nintendo Switch 2 Edition + Meetup in Bellabel Park](dm/games/040015100B514001/README.md)
+- [The Adventures of Elliot: The Millennium Tales](dm/games/0400B6302227E000/README.md) — opening and Eastern Hucarea tested with the Mac development build
+- [The Elder Scrolls IV: Oblivion Remastered](dm/games/0400A71024D16000/README.md) — opening, character creation, and Imperial Prison cell tested with the Mac development build
+- [The Elder Scrolls V: Skyrim Anniversary Edition](dm/games/04008C6024BB4000/README.md) — opening tested
+- [The Legend of Zelda: Breath of the Wild – Nintendo Switch 2 Edition](dm/games/04007EF00011E001/README.md) — Shrine of Resurrection opening tested with the Mac development build
 - [The Legend of Zelda: Ocarina of Time](dm/games/0400486024DEC000/README.md)
 - [The Legend of Zelda: Tears of the Kingdom – Nintendo Switch 2 Edition](dm/games/0400F2C0115B6001/README.md) — prologue tested
 - [The Witcher 3: Wild Hunt — Nintendo Switch 2 Edition](dm/games/040012F028BC2000/README.md)
@@ -59,7 +81,7 @@ Community projects build on nxnative with tools to turn your games into apps for
 
 ## Requirements
 
-- **Mac:** Apple silicon, macOS 26.6 or later. Building games requires Xcode 27.2.
+- **Mac:** Apple silicon, macOS 26.6 or later. Building games requires Xcode 27.0 or later (Xcode 27.2 recommended/tested).
 - **iPhone:** A17 Pro chip or later, with iOS 26 or later.
 - **iPad:** M1 chip or later, with iPadOS 26 or later.
 
@@ -75,9 +97,9 @@ For a Switch 2 game, follow the [Switch 2 build instructions](#switch-2-games) w
 
 ### Build from the command line
 
-You need a Mac with macOS 26.6 or later, [Xcode](https://developer.apple.com/download/all/?q=Xcode%2027.2) 27.2, [Homebrew](https://brew.sh) and an arm64 build of Python 3.12 or newer. To build an IPA, install Xcode's iOS platform (Xcode → Settings → Components).
+You need a Mac with macOS 26.6 or later, [Xcode](https://developer.apple.com/download/all/?q=Xcode%2027.2) 27.2 (recommended; Xcode 27.0 or later minimum), [Homebrew](https://brew.sh) and an arm64 build of Python 3.12 or newer. To build an IPA, install Xcode's iOS platform (Xcode → Settings → Components).
 
-The shaders are built with Xcode 27.2's Metal compiler. Select it before step 1: `sudo xcode-select -s /Applications/Xcode.app`. With several Xcode versions installed, name this one `Xcode-27.2.app` and select it with `sudo xcode-select -s /Applications/Xcode-27.2.app`.
+The shaders are tested with Xcode 27.2's Metal compiler (minimum: Xcode 27.0 / Metal 32023.920; other versions at or above the minimum build with a note). Select Xcode before step 1: `sudo xcode-select -s /Applications/Xcode.app`. With several Xcode versions installed, name the recommended one `Xcode-27.2.app` and select it with `sudo xcode-select -s /Applications/Xcode-27.2.app`.
 
 **1. Install the tools** (only once), in Terminal:
 
@@ -108,7 +130,7 @@ The first build takes 30–60 minutes and needs about twice the game's size plus
 
 ### Install
 
-Install the IPA on your iPhone or iPad with a sideloading tool such as AltStore, Sideloadly or LiveContainer. If your tool offers **Increased Memory Limit**, turn it on: the bigger games need it.
+Install the IPA on your iPhone or iPad with a sideloading tool such as AltStore, Sideloadly or LiveContainer. If your tool offers **Increased Memory Limit**, turn it on: the bigger games need it. Note that LiveContainer disables Game Mode and caps apps at ~6 GB even on 12 GB iPhones (versus ~8 GB when installed directly, e.g. with `--prepare-xcode` and Xcode or a tool that enables Game Mode / Increased Memory Limit); for the heaviest games (such as *Ocarina of Time*), install directly rather than through LiveContainer.
 
 Game too big to install? Build again with `--romfs separate`, and run the command the script prints once to copy the game files to your phone ([Quick reinstalls](docs/development.md#quick-reinstalls)). With AltServer, also add `--shader-files`: it cannot install a file of 2 GiB or more.
 
@@ -153,7 +175,7 @@ You can also pass a complete update folder directly, for example `~/Games/Donkey
 
 Use [Discussions](https://github.com/seedds/nxnative/discussions) for questions, ideas and reports on how games run on your Mac or iPhone. File bug reports in [Issues](https://github.com/seedds/nxnative/issues) and include the log. Follow frame rate, resolution and which Macs hold 60 fps in [Ocarina of Time: state on main](https://github.com/seedds/nxnative/discussions/1789).
 
-Share your game's `pso_user.tsv` in the pinned [prewarm lists discussion](https://github.com/seedds/nxnative/discussions/3291).
+Packaged Mac and iOS apps for NVN games share new pipelines automatically and can download updated community lists from settings ([Prewarm contributions](docs/settings.md#prewarm-contributions)).
 
 ## For developers
 

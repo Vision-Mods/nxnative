@@ -150,10 +150,10 @@ check_t_rt_unbind: t_rt_unbind
 	MTL_DEBUG_LAYER=1 DM_NVN_ENC_THREAD=0 DM_NVN_RT_SUBSET=0 ./t_rt_unbind
 # The run list: every t_*.c and t_*.m but those in NOT_RUN. `make run` builds them all (in parallel with -j), then runs them one after another, each through its check_
 # target: ./t_x by default, with the environment its RUN_ENV gives it (check_t_x: RUN_ENV = MTL_DEBUG_LAYER=1, beside its build rule), or a check_t_x recipe of its own when it
-# runs several ways. A new test needs its source and its build rule; no list to add it to. NOT_RUN: helpers linked into other tests (t_host_stubs, t_present_rescue_focus, t_gpu_lost_front, t_link_ticks_screen),
+# runs several ways. A new test needs its source and its build rule; no list to add it to. NOT_RUN: helpers linked into other tests (t_host_stubs, t_present_rescue_focus, t_present_queue_front, t_gpu_lost_front, t_link_ticks_screen),
 # fixtures test_image_atomic_bounds.py and test_global_memory.py build themselves (t_atomic_return, t_global_memory), t_geometry_primitive_id (the GPU half of test_dmsh_geometry.py, which gives it the directory of
 # its translated fixtures), t_compute_loops (test_dmsh_compute_loops.py supplies its rewritten fixtures), t_gpuprof, which CI's CPU subset runs (.github/workflows/tests.yml), t_gpu_fault_kinds, whose cases fault the GPU on purpose, and t_metalwa (the GPU half of test_dmsh_metalwa.py)
-NOT_RUN = t_host_stubs t_present_rescue_focus t_gpu_lost_front t_link_ticks_screen t_atomic_return t_global_memory t_geometry_primitive_id t_compute_loops t_gpuprof t_gpu_fault_kinds t_metalwa
+NOT_RUN = t_host_stubs t_present_rescue_focus t_present_queue_front t_gpu_lost_front t_link_ticks_screen t_atomic_return t_global_memory t_geometry_primitive_id t_compute_loops t_gpuprof t_gpu_fault_kinds t_metalwa
 RUN_TESTS = $(filter-out $(NOT_RUN),$(basename $(sort $(wildcard t_*.c t_*.m))))
 check_t_%: t_%
 	$(RUN_ENV) ./$<
@@ -194,6 +194,7 @@ t_mtl_init: $(OBJ_DIR)/t/t_mtl_init.m.o $(MTL_T_OBJ)
 .PHONY: check_t_mtl_init
 check_t_mtl_init: t_mtl_init
 	./t_mtl_init
+	DM_PRESENT_QUEUE=0 ./t_mtl_init
 	DM_PRESENT_QUEUE=1 ./t_mtl_init
 	DM_TEST_NO_METAL4=1 ./t_mtl_init
 t_nvn: t_nvn.c ../nvn/hle_nvn.c ../../host/crash.c ../../host/hle_bigstack.c t_host_stubs.c $(GFX) $(GFX_H)
@@ -310,7 +311,7 @@ t_thread_rt: t_thread_rt.c ../nvn/nvn_rt.h
 	clang -O1 -Wall -o $@ t_thread_rt.c
 t_link_drain: t_link_drain.c ../nvn/nvn_link_drain.h ../nvn/nvn_link_latch.h
 	clang -O1 -Wall -o $@ t_link_drain.c
-t_link_latch_cb: $(OBJ_DIR)/t/t_link_latch_cb.m.o $(MTL_T_OBJ)
+t_link_latch_cb: $(OBJ_DIR)/t/t_link_latch_cb.m.o $(OBJ_DIR)/t/t_link_ticks_screen.c.o $(MTL_T_OBJ)
 	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
 t_link_latch: t_link_latch.c ../nvn/nvn_link_latch.h
 	clang -O1 -Wall -o $@ t_link_latch.c
@@ -430,6 +431,9 @@ t_file_wire: $(OBJ_DIR)/t/t_file_wire.m.o $(MTL_T_OBJ)
 	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
 t_gpu_only_addr: $(OBJ_DIR)/t/t_gpu_only_addr.m.o $(MTL_T_NOHLE_OBJ)
 	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
+t_sparse_seg: $(OBJ_DIR)/t/t_sparse_seg.m.o $(MTL_T_NOHLE_OBJ)
+	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
+check_t_sparse_seg: RUN_ENV = MTL_DEBUG_LAYER=1
 t_pool_chunks: $(OBJ_DIR)/t/t_pool_chunks.m.o $(MTL_T_OBJ)
 	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
 t_pool_retire: $(OBJ_DIR)/t/t_pool_retire.m.o $(MTL_T_OBJ)
@@ -500,7 +504,8 @@ check_t_present_probes: t_present_probes
 	MTL_DEBUG_LAYER=1 DM_NVN_ENC_THREAD=1 DM_PRESENT_QUEUE=0 ./t_present_probes
 	MTL_DEBUG_LAYER=1 DM_NVN_ENC_THREAD=0 DM_PRESENT_QUEUE=1 ./t_present_probes
 	MTL_DEBUG_LAYER=1 DM_NVN_ENC_THREAD=1 DM_PRESENT_QUEUE=1 ./t_present_probes
-t_present_queue: $(OBJ_DIR)/t/t_present_queue.m.o $(MTL_T_OBJ)
+$(OBJ_DIR)/t/t_present_queue.m.o: ../../host/front_mac_present.h
+t_present_queue: $(OBJ_DIR)/t/t_present_queue.m.o $(OBJ_DIR)/t/t_present_queue_front.c.o $(MTL_T_OBJ)
 	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
 .PHONY: check_t_present_queue
 check_t_present_queue: t_present_queue
@@ -508,6 +513,8 @@ check_t_present_queue: t_present_queue
 	MTL_DEBUG_LAYER=1 DM_NVN_ENC_THREAD=1 DM_PRESENT_QUEUE=1 ./t_present_queue
 	MTL_DEBUG_LAYER=1 DM_NVN_ENC_THREAD=0 DM_PRESENT_QUEUE=1 ./t_present_queue snap
 	MTL_DEBUG_LAYER=1 DM_NVN_ENC_THREAD=1 DM_PRESENT_QUEUE=1 ./t_present_queue snap
+	MTL_DEBUG_LAYER=1 DM_NVN_ENC_THREAD=0 ./t_present_queue auto
+	MTL_DEBUG_LAYER=1 DM_NVN_ENC_THREAD=1 ./t_present_queue auto
 t_present_copy: $(OBJ_DIR)/t/t_present_copy.m.o $(MTL_T_OBJ)
 	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
 .PHONY: check_t_present_copy
@@ -631,6 +638,12 @@ check_t_rast_discard: t_rast_discard
 t_cpu_storage: $(OBJ_DIR)/t/t_cpu_storage.m.o $(MTL_T_OBJ)
 	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
 check_t_cpu_storage: RUN_ENV = MTL_DEBUG_LAYER=1
+t_wt_fallback: $(OBJ_DIR)/t/t_wt_fallback.m.o $(MTL_T_NOHLE_OBJ)
+	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
+.PHONY: check_t_wt_fallback
+check_t_wt_fallback: t_wt_fallback   # the staging on; the staging off, every write the storage's
+	MTL_DEBUG_LAYER=1 ./t_wt_fallback 1
+	DM_NVN_WT_SUBREGION=0 MTL_DEBUG_LAYER=1 ./t_wt_fallback 0
 t_copy_missing: $(OBJ_DIR)/t/t_copy_missing.m.o $(MTL_T_OBJ)
 	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
 .PHONY: check_t_copy_missing
@@ -946,6 +959,13 @@ t_clear_tex: $(OBJ_DIR)/t/t_clear_tex.m.o $(MTL_T_OBJ)
 .PHONY: check_t_clear_tex
 check_t_clear_tex: t_clear_tex
 	MTL_DEBUG_LAYER=1 ./t_clear_tex
+t_nvn_d24s8_copy: $(OBJ_DIR)/t/t_nvn_d24s8_copy.m.o $(MTL_T_OBJ)
+	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
+.PHONY: check_t_nvn_d24s8_copy
+check_t_nvn_d24s8_copy: t_nvn_d24s8_copy
+	@for enc in 0 1; do \
+	    DM_NVN_ENC_THREAD=$$enc MTL_DEBUG_LAYER=1 ./t_nvn_d24s8_copy || exit $$?; \
+	done
 t_attachment_capacity: $(OBJ_DIR)/t/t_attachment_capacity.m.o $(MTL_T_OBJ)
 	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
 .PHONY: check_t_attachment_capacity
@@ -965,6 +985,8 @@ t_upgrade_alias: $(OBJ_DIR)/t/t_upgrade_alias.m.o $(MTL_T_OBJ)
 	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
 check_t_upgrade_alias: RUN_ENV = MTL_DEBUG_LAYER=1
 t_alias_takeover: $(OBJ_DIR)/t/t_alias_takeover.m.o $(MTL_T_OBJ)
+	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
+t_reg_index: $(OBJ_DIR)/t/t_reg_index.m.o $(MTL_T_OBJ)
 	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
 t_pkg_share: $(OBJ_DIR)/t/t_pkg_share.m.o $(MTL_T_OBJ)
 	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
@@ -1065,6 +1087,8 @@ check_t_image_type: RUN_ENV = MTL_DEBUG_LAYER=1
 t_image_srgb: $(OBJ_DIR)/t/t_image_srgb.m.o $(MTL_T_OBJ)
 	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
 check_t_image_srgb: RUN_ENV = MTL_DEBUG_LAYER=1
+t_texinfo_view: $(OBJ_DIR)/t/t_texinfo_view.c.o $(MTL_T_OBJ) $(NVN_MTL_OBJ)
+	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
 t_stencil_view: $(OBJ_DIR)/t/t_stencil_view.m.o $(MTL_T_OBJ)
 	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
 check_t_stencil_view: RUN_ENV = MTL_DEBUG_LAYER=1
@@ -1126,6 +1150,16 @@ check_t_vk_argbuf: RUN_ENV = MTL_DEBUG_LAYER=1 MTL_SHADER_VALIDATION=1
 t_vk_renderdragon: $(OBJ_DIR)/vk/t/t_vk_renderdragon.m.o $(MTL_T_OBJ) $(NVN_MTL_OBJ)
 	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
 check_t_vk_renderdragon: RUN_ENV = MTL_DEBUG_LAYER=1
+# Runtime SPIR-V -> MSL fallback (vk_spirv.cpp + vendored SPIRV-Cross): graphics, push constants, dual-source, compute, multi-entry, fix_strides.
+SPIRV_CROSS_LIB = ../../host/gen/spirv_cross/libspirv_cross.a
+$(SPIRV_CROSS_LIB): host_msl_force
+	$(MAKE) -C ../../host gen/spirv_cross/libspirv_cross.a GAME=$(GAME)
+$(OBJ_DIR)/vk/vk_spirv.cpp.o: ../vk/vk_spirv.cpp ../vk/vk_spirv.h
+	@mkdir -p $(dir $@)
+	$(CCACHE) clang++ $(CFLAGS) -std=c++17 -I../../third_party/spirv-cross -c $< -o $@
+t_vk_spirv: $(OBJ_DIR)/vk/t/t_vk_spirv.m.o $(OBJ_DIR)/vk/vk_spirv.cpp.o $(SPIRV_CROSS_LIB) $(MTL_T_OBJ) $(NVN_MTL_OBJ)
+	clang $(CFLAGS) -fobjc-arc -o $@ $^ -lc++ $(FW)
+check_t_vk_spirv: RUN_ENV = MTL_DEBUG_LAYER=1 MTL_SHADER_VALIDATION=1
 # Float32 missing components retain float padding through integer shader inputs.
 t_float_pad: $(OBJ_DIR)/t/t_float_pad.m.o $(MTL_T_OBJ)
 	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
@@ -1352,6 +1386,14 @@ check_t_ixc_mesh: t_ixc_mesh
 	MTL_DEBUG_LAYER=1 DM_NVN_ENC_THREAD=0 ./t_ixc_mesh
 	MTL_DEBUG_LAYER=1 DM_NVN_ENC_THREAD=1 ./t_ixc_mesh
 
+# Relaxed draw-pass alias-scope tracking (ad_pass, ad_note, ad_draw in nvn_mtl.m)
+t_alias_scope: $(OBJ_DIR)/t/t_alias_scope.m.o $(MTL_T_OBJ)
+	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
+.PHONY: check_t_alias_scope
+check_t_alias_scope: t_alias_scope
+	MTL_DEBUG_LAYER=1 DM_NVN_BARRIER=game ./t_alias_scope
+	MTL_DEBUG_LAYER=1 DM_NVN_BARRIER=full ./t_alias_scope
+
 # Submit-time and encode-time uniform snapshots (DM_NVN_UB_SNAP, issue #678)
 t_ub_snap: $(OBJ_DIR)/t/t_ub_snap.m.o $(MTL_T_NOHLE_OBJ)
 	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
@@ -1371,6 +1413,24 @@ check_t_b2t_snap: t_b2t_snap
 	MTL_DEBUG_LAYER=1 DM_RES_CHECK=1 DM_NVN_B2T_SNAP=1 DM_NVN_ENC_THREAD=1 ./t_b2t_snap
 	MTL_DEBUG_LAYER=1 DM_RES_CHECK=1 DM_NVN_B2T_SNAP=1 DM_NVN_UB_SNAP=0 DM_NVN_ENC_THREAD=1 ./t_b2t_snap
 	MTL_DEBUG_LAYER=1 DM_RES_CHECK=1 DM_NVN_B2T_SNAP=0 DM_NVN_ENC_THREAD=1 ./t_b2t_snap
+
+# Submit-time compute storage-buffer snapshots (DM_NVN_SB_SNAP, issue #3983)
+t_sb_snap: $(OBJ_DIR)/t/t_sb_snap.m.o $(MTL_T_NOHLE_OBJ)
+	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
+.PHONY: check_t_sb_snap
+check_t_sb_snap: t_sb_snap
+	MTL_DEBUG_LAYER=1 DM_RES_CHECK=1 DM_NVN_SB_SNAP=1 DM_NVN_ENC_THREAD=0 ./t_sb_snap
+	MTL_DEBUG_LAYER=1 DM_RES_CHECK=1 DM_NVN_SB_SNAP=1 DM_NVN_ENC_THREAD=1 ./t_sb_snap
+	MTL_DEBUG_LAYER=1 DM_RES_CHECK=1 DM_NVN_SB_SNAP=1 DM_NVN_UB_SNAP=0 DM_NVN_ENC_THREAD=1 ./t_sb_snap
+	MTL_DEBUG_LAYER=1 DM_RES_CHECK=1 DM_NVN_SB_SNAP=0 DM_NVN_ENC_THREAD=1 ./t_sb_snap
+
+# InvalidateMappedRange synchronization with pending GPU writes (issue #4049)
+t_invalidate_sync: $(OBJ_DIR)/t/t_invalidate_sync.m.o $(MTL_T_NOHLE_OBJ)
+	clang $(CFLAGS) -fobjc-arc -o $@ $^ $(FW)
+.PHONY: check_t_invalidate_sync
+check_t_invalidate_sync: t_invalidate_sync
+	MTL_DEBUG_LAYER=1 DM_RES_CHECK=1 DM_NVN_SB_SNAP=1 ./t_invalidate_sync
+	MTL_DEBUG_LAYER=1 DM_RES_CHECK=1 DM_NVN_SB_SNAP=0 ./t_invalidate_sync
 
 # Native Yaz0 decoder used by shader_split.py (dm/gfx/tools/yaz0.c): CPU test and exact-buffer ASan/UBSan target (also brings yaz0.c into lint_c.py compdb)
 t_yaz0: t_yaz0.c ../tools/yaz0.c
