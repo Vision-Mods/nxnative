@@ -178,7 +178,8 @@ struct PlayWindow: View {
         .onChange(of: model.pictureAspect) { _, aspect in shaper.shape(aspect: aspect) }
         .onChange(of: scenePhase) { _, phase in
             Engine.log("play window: \(phase)")
-            Engine.focus(phase)
+            // In the immersive space the Play window is dismissed (ImmersiveGame.swift) and the game stays in focus: its background phase must not suspend it.
+            if !immersive.open { Engine.focus(phase) }
             // Closing Play backgrounds its scene rather than removing it, so this also logs a plain close and the later reopen.
         }
         .onReceive(NotificationCenter.default.publisher(for: EngineNote.play)) { _ in
