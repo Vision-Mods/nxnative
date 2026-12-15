@@ -1,5 +1,19 @@
 # nxnative
 
+> **Pick a branch to build from.** This fork has five.
+>
+> | Branch | What it is |
+> |---|---|
+> | [`visionos-or-mac-3d`](https://github.com/Vision-Mods/nxnative/tree/visionos-or-mac-3d) | **Recommended.** The 3D scene on a Vision Pro from either side: the native visionOS app's own Immersive Space, or this Mac drawing it for a headset (remote space) |
+> | [`visionos-3d`](https://github.com/Vision-Mods/nxnative/tree/visionos-3d) | The native visionOS app with its own Immersive Space (3D scene), without the Mac host's remote space |
+> | [`visionos-2d`](https://github.com/Vision-Mods/nxnative/tree/visionos-2d) | The native visionOS app in a window with a curved screen, no 3D scene |
+> | [`mac-3d`](https://github.com/Vision-Mods/nxnative/tree/mac-3d) | The Mac app drawing the 3D scene for a Vision Pro (remote space), without the native visionOS app |
+> | [`main`](https://github.com/Vision-Mods/nxnative/tree/main) | Upstream mirror, no visionOS or 3D additions. Mac, iPhone and iPad builds only |
+>
+> Clone one with `git clone -b <branch> https://github.com/Vision-Mods/nxnative.git`.
+>
+> You are on **`mac-3d`**.
+
 Play your own Nintendo Switch and Switch 2 games natively on Apple silicon Macs, iPhone and iPad. One script packs your game into a Mac app or an unsigned IPA that you sideload.
 
 It is not an emulator: the game's own code runs directly on the Apple chip, with Switch graphics rebuilt on Metal. Nothing from any game is in this repository, and the project is not affiliated with Nintendo or any game publisher.
