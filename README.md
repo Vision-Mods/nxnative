@@ -136,7 +136,7 @@ The first build takes 30–60 minutes and needs about twice the game's size plus
 Build for Apple Vision Pro from Xcode with `--prepare-xcode`:
 
 ```
-python3 scripts/build_ipa_from_nsp.py ~/Games/MarioWonder -k ~/keys/prod.keys --platform visionos --prepare-xcode --keep-extracted [--bundle-id …] [--team-id …]
+python3 scripts/build_ipa_from_nsp.py ~/Games/YourGame -k ~/keys/prod.keys --platform visionos --prepare-xcode --keep-extracted [--bundle-id …] [--team-id …]
 ```
 
 This generates `<title ID>_build/xcode/DmIOS.xcodeproj` in the game's folder and adds it to the shared workspace, by default `NxNative.xcworkspace` beside the game's folder (`--xcode-workspace` names another). Open the workspace in Xcode, select the game's scheme, named **Game name (title ID)**, choose your team and the Vision Pro as the run destination, and press **Run** to build and install the `DmVision` target on the headset. See [Build and run on a device with Xcode](docs/development.md#build-and-run-on-a-device-with-xcode).
