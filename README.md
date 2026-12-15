@@ -1,17 +1,18 @@
 # nxnative
 
-> **Pick a branch to build from.** This fork has four; `main` is a plain mirror of upstream and is not meant for building.
+> **Pick a branch to build from.** This fork has five.
 >
 > | Branch | What it is |
 > |---|---|
-> | [`visionos-native-app-3d`](https://github.com/Vision-Mods/nxnative/tree/visionos-native-app-3d) | **Recommended for Vision Pro.** The native visionOS app plus the 3D scene (RemoteImmersiveSpace) |
-> | [`visionos-native-app-3d-immersive`](https://github.com/Vision-Mods/nxnative/tree/visionos-native-app-3d-immersive) | The native visionOS app with the 3D scene in its own Immersive Space (tray button), plus the Mac-hosted remote space |
-> | [`visionos-native-app`](https://github.com/Vision-Mods/nxnative/tree/visionos-native-app) | The native visionOS app in a window, without the 3D scene |
-> | [`main`](https://github.com/Vision-Mods/nxnative/tree/main) | Upstream mirror, no visionOS app. Mac, iPhone and iPad builds only |
+> | [`visionos-or-mac-3d`](https://github.com/Vision-Mods/nxnative/tree/visionos-or-mac-3d) | **Recommended.** The 3D scene on a Vision Pro from either side: the native visionOS app's own Immersive Space, or this Mac drawing it for a headset (remote space) |
+> | [`visionos-3d`](https://github.com/Vision-Mods/nxnative/tree/visionos-3d) | The native visionOS app with its own Immersive Space (3D scene), without the Mac host's remote space |
+> | [`visionos-2d`](https://github.com/Vision-Mods/nxnative/tree/visionos-2d) | The native visionOS app in a window with a curved screen, no 3D scene |
+> | [`mac-3d`](https://github.com/Vision-Mods/nxnative/tree/mac-3d) | The Mac app drawing the 3D scene for a Vision Pro (remote space), without the native visionOS app |
+> | [`main`](https://github.com/Vision-Mods/nxnative/tree/main) | Upstream mirror, no visionOS or 3D additions. Mac, iPhone and iPad builds only |
 >
 > Clone one with `git clone -b <branch> https://github.com/Vision-Mods/nxnative.git`.
 >
-> You are on **`visionos-native-app-3d-immersive`**.
+> You are on **`visionos-3d`**.
 
 A fork of [nxnative](https://github.com/seedds/nxnative) that adds Apple Vision Pro (visionOS) support. visionOS issues belong here; everything else is tracked upstream.
 

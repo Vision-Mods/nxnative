@@ -1,0 +1,97 @@
+// Settings: a sheet inside the Play window (DmVisionApp.swift PlayWindow). It opens over the picture and the game keeps running behind it; Done, or any
+// other close, only closes it (PlayerModel.settingsOpened / settingsClosed). Pausing is the Play button's job. Every control applies at once: the Play
+// window reads the same model. Reset (with a confirmation) flushes the cloud save and ends the app, so the next open starts at the select screen.
+// Layout: a navigation bar with the game title and Done, over a grouped Form; all spacing, insets and row backgrounds are the system's.
+import SwiftUI
+
+struct SettingsView: View {
+    @Bindable var model: PlayerModel
+    @State private var confirmReset = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Dimming", selection: $model.dimming) {
+                        ForEach(Dimming.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("settings.dimming")
+                } footer: {
+                    Text("Darkens the room around the windows.")
+                }
+
+                Section {
+                    Toggle("Curved screen", isOn: $model.curved)
+                        .accessibilityIdentifier("settings.curved")
+                    VStack(alignment: .leading) {
+                        Text("Curvature")
+                        Slider(value: $model.curveAmount, in: 0...1) {
+                            Text("Curvature")
+                        } minimumValueLabel: {
+                            Text("Gentle").font(.footnote).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+                        } maximumValueLabel: {
+                            Text("Strong").font(.footnote).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+                        }
+                        .labelsHidden()
+                        .disabled(!model.curved)
+                        .accessibilityIdentifier("settings.curveAmount")
+                    }
+                } footer: {
+                    Text("Bends the picture inside the game window, edges toward you. Curvature runs from gentle to the strongest wrap the window has room for.")
+                }
+
+                Section {
+                    Button(role: .destructive) {
+                        Engine.log("settings: Reset asked")
+                        confirmReset = true
+                    } label: {
+                        Label("Reset", systemImage: "arrow.counterclockwise")
+                    }
+                    .accessibilityIdentifier("settings.reset")
+                    .alert("Reset to the select screen?", isPresented: $confirmReset) {
+                        Button("Reset", role: .destructive) {
+                            Engine.log("settings: Reset confirmed")
+                            Engine.reset()
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("The app will close. Open it again to get back to the nxnative select screen.")
+                    }
+                }
+            }
+            // Same gap above the first section and below the last one.
+            .contentMargins(.vertical, 20, for: .scrollContent)
+            .navigationTitle(Self.gameName)
+            .toolbarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        Engine.log("settings: Done")
+                        model.settingsClosed()
+                    }
+                    .accessibilityIdentifier("settings.run")   // not "Run": closing Settings no longer starts anything
+                }
+            }
+        }
+        // Fixed size: fitting the height to a Form collapses the sheet. Tune sheetHeight if there is a band under Reset or the last row is cut off.
+        .frame(width: Self.sheetWidth, height: Self.sheetHeight)
+        .preferredSurroundingsEffect(model.dimming.effect)
+        .onAppear {
+            Engine.log("settings: sheet appeared")
+            model.settingsOpened()
+        }
+        .onDisappear {
+            Engine.log("settings: sheet closed")
+            model.settingsClosed()
+        }
+    }
+
+    private static let sheetWidth: CGFloat = 560
+    private static let sheetHeight: CGFloat = 590
+
+    private static var gameName: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+            ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String) ?? "Game"
+    }
+}
