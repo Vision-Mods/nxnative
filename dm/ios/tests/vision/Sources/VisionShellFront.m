@@ -164,3 +164,6 @@ void vision_pause(int on) {
     g_paused = on;
     state_refresh();
 }
+
+// The immersive space's renderer (dm/host/immersive_render.m) is the host's: the harness only opens no space, so this has nothing to draw.
+void dm_immersive_render(cp_layer_renderer_t layer, NSObject *device) { (void)layer; (void)device; }

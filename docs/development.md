@@ -664,11 +664,11 @@ Signing: `pack_app.py` signs the inner host first, then the bundle (`codesign --
 
 ## The game on a Vision Pro
 
-Window › Show on Apple Vision Pro (`DM_IMMERSIVE=1`: at launch) also shows the game on a screen in a Vision Pro, drawn by the Mac:
+The game can also stand in the room as a screen in a Vision Pro's Full Space, with a picture for each eye. The native visionOS app does it from the tray's Immersive button (`dm/ios/Sources/Vision/ImmersiveGame.swift`, an `ImmersiveSpace` with a `CompositorLayer`). The Mac host does it for a headset near it: Window › Show on Apple Vision Pro (`DM_IMMERSIVE=1`: at launch), drawn by the Mac. Both use one renderer, `dm/host/immersive_render.m`:
 
 - **The scene** (`dm/host/immersive_mac.swift`): a SwiftUI `RemoteImmersiveSpace` added to the AppKit app, the host's one Swift source (compiled to `gen/swift/immersive_mac.o`).
 - **The stereo tap** (`dm/gfx/nvn/nvn_mtl.m`, `mtl_stereo.h`): each present's picture and the depth of [the visible scene](reference/rendering.md#vr-depth-from-a-pass-that-is-not-the-visible-scene), [in the picture's row order](reference/rendering.md#scene-depth-inverted-by-the-final-composite), with the picture before its HUD ([the base](reference/rendering.md#hud-drawn-into-the-scenes-texture-before-the-window-composite)).
-- **The pass** (`dm/host/immersive_mac.m`, `dm/gfx/msl/stereo.metal`): each eye's picture at the headset's rate, from depth alone (no constant of the game); the HUD stands in front of the scene.
+- **The pass** (`dm/host/immersive_render.m`, `dm/gfx/msl/stereo.metal`): each eye's picture at the headset's rate, from depth alone (no constant of the game); the HUD stands in front of the scene.
 
 `dm/gfx/tests/t_stereo.m` checks the tap and the pass on synthetic frames. Tested on a Mac and a physical Apple Vision Pro. **Open:** Vulkan and GL games stay flat (no depth); the Mac's display link still paces the game, so its window must stay visible; whether an ad-hoc signed app needs more in its `Info.plist` to open the space is not known.
 

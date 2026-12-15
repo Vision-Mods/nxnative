@@ -7,6 +7,7 @@ import UIKit
 
 enum SceneID {
     static let play = "play"
+    static let immersive = "immersive"   // the game drawn into the room (ImmersiveGame.swift)
 }
 
 // Notifications front_vision.m posts on the main queue.

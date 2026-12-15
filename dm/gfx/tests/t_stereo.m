@@ -1,8 +1,8 @@
-// The stereo tap (nvn_mtl.m, mtl_stereo.h) and the headset's pass (dm/host/immersive_mac.m, msl/stereo.metal), without a headset: a frame whose scene has a far third, a middle
+// The stereo tap (nvn_mtl.m, mtl_stereo.h) and the headset's pass (dm/host/immersive_render.m, msl/stereo.metal), without a headset: a frame whose scene has a far third, a middle
 // and a small near patch is tapped as a game's would be, and each eye's picture must show the far marker behind the screen, the middle one on it and the near one in front.
 // Then a HUD is drawn over a window texture through the replay (st_overlay): it must stand in front of the scene, whole, and leave no copy of itself where the scene moves
 #include "../nvn/nvn_mtl.m"
-#include "../../host/immersive_mac.h"
+#include "../../host/immersive.h"
 void *front_metal_layer(void) { return NULL; }
 module_t *module_of(const void *p) { (void)p; return NULL; }
 module_t *g_mod; int g_nmod;

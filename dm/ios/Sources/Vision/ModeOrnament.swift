@@ -1,4 +1,4 @@
-// The Play window's leading ornament: Play (Pause while the game runs) and Settings, always present and always tappable.
+// The Play window's leading ornament: Play (Pause while the game runs), Settings and Immersive, always present and always tappable.
 // Gaze expansion is a system hover effect: the app is never told where the person looks, so nothing here reads hover state.
 // The tray lays out icon plus label at full width; while no one looks at it, a clip shows only the icon column next to the window,
 // and the labels are transparent. Looking at any part of the tray activates the whole group, which widens the clip and fades the labels in.
@@ -8,6 +8,9 @@ struct ModeOrnament: View {
     @Bindable var model: PlayerModel
     // Accessibility identifiers are idPrefix + "mode.play" / "mode.settings". The simulator harness puts a second copy in the window with its own prefix.
     var idPrefix = ""
+    // The Immersive button shows when a toggle is given (the Play window): whether the space is open, and what a click does. The simulator harness gives none.
+    var immersive: Bool?
+    var toggleImmersive: () -> Void = {}
     @Namespace private var hoverSpace
 
     // The tray's padding plus a button's height: the collapsed tray is a pill exactly one button wide, and its corners are concentric with the
@@ -28,6 +31,12 @@ struct ModeOrnament: View {
             ModeButton(title: "Settings", systemImage: "gearshape.fill", selected: model.mode == .settings, group: group, id: idPrefix + "mode.settings") {
                 Engine.log("ornament: Settings")
                 model.settingsOpened()   // shows the Settings sheet in the Play window; already open, this changes nothing
+            }
+            if let immersive {
+                ModeButton(title: immersive ? "Leave Immersive" : "Immersive", systemImage: "visionpro", selected: immersive, group: group, id: idPrefix + "mode.immersive") {
+                    Engine.log("ornament: \(immersive ? "Leave Immersive" : "Immersive")")
+                    toggleImmersive()
+                }
             }
         }
         .fixedSize()

@@ -14,6 +14,7 @@ targets:
       - path: ../../Sources/Vision/EngineBridge.swift
       - path: ../../Sources/Vision/DmVisionApp.swift
       - path: ../../Sources/Vision/ModeOrnament.swift
+      - path: ../../Sources/Vision/ImmersiveGame.swift
       - path: ../../Sources/Vision/SettingsView.swift
       - path: ../../Sources/Vision/CurvedScreen.swift
       - path: ../../Sources/Vision/curve_geom.c

@@ -1,5 +1,5 @@
 // The stereo tap of the Metal backend (nvn_mtl.m): each present's picture and the depth of its scene, for a consumer that draws the picture once for each eye
-// (dm/host/immersive_mac.m, a Vision Pro through a RemoteImmersiveSpace). Off until mtl_stereo_enable(1); costs two copies and a small scene-reference dispatch per present while on.
+// (dm/host/immersive_render.m, a Vision Pro through a RemoteImmersiveSpace). Off until mtl_stereo_enable(1); costs two copies and a small scene-reference dispatch per present while on.
 #pragma once
 #include <stdint.h>
 // color: an id<MTLTexture>, BGRA8Unorm_sRGB, the picture upright in its shape (what the screen shows, without bars). depth: an id<MTLTexture> of the game's depth format, or NULL when

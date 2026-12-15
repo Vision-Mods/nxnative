@@ -2,8 +2,8 @@
 // Play (Window "play") shows the game, flat in its UIKit Metal view or curved on a RealityKit mesh inside the same window (CurvedScreen.swift).
 // A leading ornament holds Play/Pause and Settings (ModeOrnament.swift). Settings is a sheet inside the Play window, so Play is always the app's only
 // window: closing it backgrounds the scene, and reopening resumes the game where it was (a separate Settings window made closing Play destroy its scene).
-// The game keeps running behind the sheet, and only the Play button pauses (PlayerModel). There is no immersive space: dimming is the window's
-// preferredSurroundingsEffect.
+// The game keeps running behind the sheet, and only the Play button pauses (PlayerModel). The tray's Immersive button opens a Full Space with the game drawn
+// into the room (ImmersiveGame.swift); the window's dimming is its preferredSurroundingsEffect.
 import SwiftUI
 import UIKit
 
@@ -22,6 +22,7 @@ struct DmVisionApp: App {
         }
         // Default (glass) style: the glass is what gives a window its floor shadow; .plain had none.
         .defaultSize(width: 1280, height: 720)
+        GameImmersiveSpace()
     }
 }
 
@@ -38,6 +39,9 @@ extension Dimming {
 struct PlayWindow: View {
     @Bindable var model: PlayerModel
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openImmersiveSpace) private var openImmersiveSpace
+    @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
+    private var immersive = ImmersiveState.shared
     @State private var shaper = WindowShaper()
     @Environment(\.physicalMetrics) private var metrics
     // The Play window's content size in points, for the tray to follow the curved screen's edge (PlayLayout.trayFollow).
@@ -91,6 +95,19 @@ struct PlayWindow: View {
         guard curvedShowing else { return (0, 0) }
         return PlayLayout.trayFollow(windowWidth: contentSize.width, windowHeight: contentSize.height, aspect: model.pictureAspect,
                                      amount: model.curveAmount, metrics: metrics)
+    }
+
+    // Opens the Full Space with the game in the room, or closes it.
+    private func toggleImmersive() {
+        Task {
+            if immersive.open { await dismissImmersiveSpace(); return }
+            switch await openImmersiveSpace(id: SceneID.immersive) {
+            case .opened: Engine.log("immersive: space opened")
+            case .userCancelled: Engine.log("immersive: the player declined the space")
+            case .error: Engine.log("[RED] immersive: the space could not be opened")
+            @unknown default: Engine.log("[RED] immersive: the space did not open")
+            }
+        }
     }
 
     var body: some View {
@@ -152,7 +169,7 @@ struct PlayWindow: View {
         .ornament(visibility: model.gameRunning ? .visible : .hidden,
                   attachmentAnchor: .scene(UnitPoint(x: contentSize.width > 0 ? trayFollow.dx / contentSize.width : 0, y: 0.5)),
                   contentAlignment: .trailing) {
-            ModeOrnament(model: model).padding(.trailing, PlayLayout.trayGap)
+            ModeOrnament(model: model, immersive: immersive.open, toggleImmersive: toggleImmersive).padding(.trailing, PlayLayout.trayGap)
                 .offset(z: trayZ)
         }
         .preferredSurroundingsEffect(model.dimming.effect)
