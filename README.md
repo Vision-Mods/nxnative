@@ -1,5 +1,17 @@
 # nxnative
 
+> **Pick a branch to build from.** This fork has three; `main` is a plain mirror of upstream and is not meant for building.
+>
+> | Branch | What it is |
+> |---|---|
+> | [`visionos-native-app-3d`](https://github.com/Vision-Mods/nxnative/tree/visionos-native-app-3d) | **Recommended for Vision Pro.** The native visionOS app plus the 3D scene (RemoteImmersiveSpace) |
+> | [`visionos-native-app`](https://github.com/Vision-Mods/nxnative/tree/visionos-native-app) | The native visionOS app in a window, without the 3D scene |
+> | [`main`](https://github.com/Vision-Mods/nxnative/tree/main) | Upstream mirror, no visionOS app. Mac, iPhone and iPad builds only |
+>
+> Clone one with `git clone -b <branch> https://github.com/Vision-Mods/nxnative.git`.
+>
+> You are on **`visionos-native-app-3d`**.
+
 A fork of [nxnative](https://github.com/seedds/nxnative) that adds Apple Vision Pro (visionOS) support. visionOS issues belong here; everything else is tracked upstream.
 
 Play your own Nintendo Switch and Switch 2 games natively on Apple silicon Macs, iPhone, iPad and Apple Vision Pro. One script packs your game into a Mac app or an unsigned IPA that you sideload.
