@@ -113,20 +113,9 @@ struct PlayWindow: View {
     var body: some View {
         ZStack {
             // A point in front of the window glass: on it, the two z-fight.
-            // In the immersive space the game stands in the room: the window's picture (flat or curved) is hidden, not removed, so the game keeps drawing and pacing in it.
-            Group {
-                GameHostView { shaper.attach($0, aspect: model.pictureAspect) }.offset(z: 1)
-                if curvedShowing {
-                    CurvedScreen(model: model)
-                }
-            }
-            .opacity(immersive.open ? 0 : 1)
-            .allowsHitTesting(!immersive.open)
-            if immersive.open {
-                Label("Playing in the room", systemImage: "visionpro")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-                    .allowsHitTesting(false)
+            GameHostView { shaper.attach($0, aspect: model.pictureAspect) }.offset(z: 1)
+            if curvedShowing {
+                CurvedScreen(model: model)
             }
             // The shader / pipeline prepare's progress (dm.vision.progress): a dim panel over the picture, after the curved screen like the counter. The UIKit view it
             // replaces was added to the host view and the curved mesh stood in front of it. One point behind the counter, so the two never share a depth.
