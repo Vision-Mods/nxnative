@@ -187,9 +187,12 @@ struct PlayWindow: View {
         .onChange(of: curvedShowing, initial: true) { _, on in Engine.showCurved(on) }
         .onChange(of: (model.curveAmount * 100).rounded()) { _, percent in Engine.log("curved: curvature \(Int(percent)) %") }
         .onChange(of: model.pictureAspect) { _, aspect in shaper.shape(aspect: aspect) }
+        // In the room the window is only the tray and a label: a small window in the way of nothing; the same size back as before when the space closes.
+        .onChange(of: immersive.open) { _, on in shaper.compact(on, aspect: model.pictureAspect) }
         .onChange(of: scenePhase) { _, phase in
             Engine.log("play window: \(phase)")
-            Engine.focus(phase)
+            // The game is in the room, and the window shrinks to its tray: whatever phase it passes through must not suspend the game.
+            if !immersive.open { Engine.focus(phase) }
             // Closing Play backgrounds its scene rather than removing it, so this also logs a plain close and the later reopen.
         }
         .onReceive(NotificationCenter.default.publisher(for: EngineNote.play)) { _ in
@@ -268,7 +271,27 @@ final class WindowShaper {
         shape(aspect: aspect)
     }
 
-    func shape(aspect: Double) {
+    // The window is small while the game is in the room (the tray and a label); `on` false puts it back at the width it had, the picture's shape.
+    private var compacted = false
+    private var widthBefore: CGFloat = 0
+
+    func compact(_ on: Bool, aspect: Double) {
+        guard let scene, on != compacted else { return }
+        compacted = on
+        if on {
+            widthBefore = scene.effectiveGeometry.coordinateSpace.bounds.width
+            let size = CGSize(width: 460, height: 300)
+            let prefs = UIWindowScene.GeometryPreferences.Vision(size: size, minimumSize: size, maximumSize: size, resizingRestrictions: .none)
+            Engine.log("window shape: compact for the immersive space")
+            scene.requestGeometryUpdate(prefs) { error in Engine.log("window shape: compact refused: \(error.localizedDescription)") }
+        } else {
+            shapedAspect = 0
+            shape(aspect: aspect, width: widthBefore)
+        }
+    }
+
+    func shape(aspect: Double, width requested: CGFloat? = nil) {
+        guard !compacted else { return }   // the picture's shape is applied when the window comes back
         guard aspect > 0.2 else {
             Engine.log(String(format: "window shape: skipped, picture aspect %.3f is not usable", aspect))
             return
@@ -279,7 +302,7 @@ final class WindowShaper {
         }
         guard abs(aspect - shapedAspect) > 0.001 else { return }   // already asked for this shape
         shapedAspect = aspect
-        let width = max(scene.effectiveGeometry.coordinateSpace.bounds.width, 400)
+        let width = max(requested ?? scene.effectiveGeometry.coordinateSpace.bounds.width, 400)
         let size = CGSize(width: width, height: width / aspect)
         let prefs = UIWindowScene.GeometryPreferences.Vision(size: size,
                                                              minimumSize: CGSize(width: 400, height: 400 / aspect),
